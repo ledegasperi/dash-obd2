@@ -1,0 +1,123 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#0b0e12">
+<title>Dash OBD2</title>
+<link rel="manifest" href="manifest.json">
+<link rel="icon" href="icon.svg" type="image/svg+xml">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Barlow+Condensed:wght@500;600;700&family=Barlow:wght@500;600&display=swap" rel="stylesheet">
+<style>
+:root{--bg:#0b0e12;--card:#10151b;--line:#1f2730;--ink:#e9edf2;--mute:#9aa6b2;--acc:#ff7a1a;--red:#e0283c}
+*{box-sizing:border-box;min-width:0}
+html,body{margin:0;height:100%;background:var(--bg);color:var(--ink);font:16px/1.4 Barlow,system-ui,sans-serif;overflow:hidden;-webkit-tap-highlight-color:transparent}
+.cond{font-family:"Barlow Condensed",sans-serif}
+#app{height:100dvh;display:flex;flex-direction:column;gap:1.2vh;padding:max(10px,env(safe-area-inset-top)) max(14px,env(safe-area-inset-right)) max(10px,env(safe-area-inset-bottom)) max(14px,env(safe-area-inset-left))}
+header{display:flex;align-items:center;gap:8px;flex-wrap:nowrap;overflow-x:auto;scrollbar-width:none}
+header>*{flex:none}
+button.icon{width:40px;padding:0;display:grid;place-items:center}button.icon svg{width:20px;height:20px;fill:none;stroke:currentColor;stroke-width:2}
+#status{max-width:22ch;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+h1{margin:0;font:700 22px "Barlow Condensed",sans-serif;margin-right:auto;flex:1 0 auto}
+.chip{display:flex;align-items:center;gap:8px;padding:4px 12px;border-radius:99px;background:#161b22;font-size:14px;color:#c9d2db}
+.dot{width:9px;height:9px;border-radius:50%;background:#f5b400}
+button{font:600 15px Barlow,sans-serif;min-height:40px;padding:0 14px;border-radius:10px;border:1px solid var(--line);background:#161b22;color:var(--ink)}
+button.main{background:var(--acc);color:#1a0d02;border:0}
+button:focus-visible{outline:3px solid #ffb27a;outline-offset:2px}
+main{flex:1;min-height:0;display:grid;grid-template-columns:auto minmax(150px,0.8fr) minmax(0,1.3fr);gap:14px;align-items:stretch}
+.big{position:relative;height:100%;aspect-ratio:1;max-width:44vw;justify-self:start}
+.big svg,.sm svg{position:absolute;inset:0;width:100%;height:100%}
+.lbl{position:absolute;transform:translate(-50%,-50%);font:600 clamp(12px,3.6vh,22px) "Barlow Condensed",sans-serif}
+.read{position:absolute;left:0;right:0;top:56%;text-align:center}
+.read b{display:block;font:700 clamp(24px,11vh,56px)/1 "Barlow Condensed",sans-serif;color:#fff}
+.read span{font-size:clamp(11px,3vh,15px);color:var(--mute)}
+.cap{position:absolute;left:0;right:0;bottom:3%;text-align:center;font:600 clamp(11px,3.4vh,16px) "Barlow Condensed",sans-serif;letter-spacing:1px;color:#c9d2db}
+.mid{display:flex;flex-direction:column;justify-content:space-between;padding:4px 0}
+.spd b{display:block;font:700 clamp(48px,26vh,120px)/.95 "Barlow Condensed",sans-serif;color:#fff}
+.mute{color:var(--mute);font-size:14px}
+.bar{margin-top:10px}.bar div:first-child{display:flex;justify-content:space-between;font-size:14px;color:#c9d2db;margin-bottom:4px}
+.bar b{font:600 17px "Barlow Condensed",sans-serif;color:#fff}
+.track{height:10px;border-radius:5px;background:var(--line);overflow:hidden}.fill{height:100%;width:0;background:var(--acc);border-radius:5px}
+.smalls{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));grid-template-rows:repeat(2,minmax(0,1fr));gap:8px}
+.sm{position:relative;border-radius:16px;background:var(--card);overflow:hidden}
+.sm .g{position:absolute;left:50%;top:3%;height:80%;aspect-ratio:1;transform:translateX(-50%)}
+.sm .v{position:absolute;left:0;right:0;top:57%;text-align:center;font:700 clamp(16px,7vh,30px)/1 "Barlow Condensed",sans-serif;color:#fff}
+.sm .v span{font-size:.55em;font-weight:500;color:var(--mute)}
+.sm .n{position:absolute;left:0;right:0;bottom:6%;text-align:center;font-size:clamp(11px,3.2vh,14px);color:#c9d2db}
+.sm.off{opacity:.35}
+#rot{display:none;position:fixed;inset:0;background:var(--bg);z-index:5;align-items:center;justify-content:center;text-align:center;padding:24px;font-size:18px}
+@media (orientation:portrait){body.painel #rot{display:flex}}
+.tabs{display:flex;gap:4px;background:#161b22;border-radius:12px;padding:3px}
+.tabs button{border:0;background:none;min-height:36px}.tabs button[aria-pressed=true]{background:#2a333e;color:#fff}
+.view[hidden]{display:none}
+.scroller{flex:1;min-height:0;overflow-y:auto;overflow-x:hidden;padding-bottom:12px}
+.card .x.t{font-size:20px;line-height:1.2}
+.cards{display:grid;grid-template-columns:repeat(auto-fill,minmax(190px,1fr));gap:8px}
+.card{background:var(--card);border-radius:12px;padding:10px 12px}
+.card .k{font-size:14px;color:#c9d2db}.card .x{font:700 28px/1.1 "Barlow Condensed",sans-serif;color:#fff}.card .x span{font-size:15px;font-weight:500;color:var(--mute)}
+.card small{color:var(--mute);font:12px ui-monospace,monospace}
+.row{display:flex;flex-wrap:wrap;gap:8px;margin:6px 0 12px}
+button.danger{background:#3a1218;border-color:#6b1f2a;color:#ffd5da}
+.dtc{display:flex;gap:12px;align-items:baseline;background:var(--card);border-radius:12px;padding:10px 12px;margin:6px 0}
+.dtc b{font:700 26px "Barlow Condensed",sans-serif;color:var(--acc);flex:none}
+.dtc a{color:#ffb27a}
+h2{font:700 22px "Barlow Condensed",sans-serif;margin:16px 0 6px}
+.small{font-size:13px;max-width:70ch}
+#mil b{color:#fff}
+.lamps{display:flex;gap:10px}
+.lamp{position:relative;width:38px;height:30px;color:#2a333e}
+.lamp svg{width:100%;height:100%;fill:none;stroke:currentColor;stroke-width:1.8;stroke-linejoin:round}
+#l-mil svg{fill:currentColor;stroke:none}
+.lamp.on{color:#ffb000}.lamp.hot{color:#ff3b4e}
+.lamp i{position:absolute;right:-6px;top:-6px;font:700 12px Barlow,sans-serif;font-style:normal;color:#1a0d02;background:#ffb000;border-radius:8px;padding:0 4px}
+.lamp i:empty{display:none}
+dialog{background:#131920;color:var(--ink);border:1px solid var(--line);border-radius:14px;max-width:min(640px,92vw);width:100%;padding:16px}
+dialog pre{max-height:50vh;overflow:auto;font:13px/1.4 ui-monospace,monospace;background:#0b0e12;padding:10px;border-radius:8px;white-space:pre-wrap}
+</style>
+</head>
+<body>
+<div id="app">
+<header>
+<h1>Dash OBD2</h1>
+<div class="chip"><span class="dot" id="dot"></span><span id="status">Simulação</span></div>
+<nav class="tabs" aria-label="Telas"><button data-v="painel" aria-pressed="true">Painel</button><button data-v="dados">Todos os dados</button><button data-v="diag">Diagnóstico</button></nav>
+<button class="main" id="conn">Conectar</button>
+<button id="full" class="icon" aria-label="Tela cheia"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 9V4h5M20 9V4h-5M4 15v5h5M20 15v5h-5"/></svg></button>
+</header>
+<main id="v-painel" class="view">
+<div class="big" id="rpm"></div>
+<div class="mid">
+<div class="spd"><div class="mute">Velocidade</div><b id="spd">0</b><span class="mute">km/h</span></div>
+<div class="lamps" aria-label="Luzes de aviso">
+<span class="lamp" id="l-mil" title="Luz de injeção"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 9h3l2-2h6v3h2v-2h3v8h-3v-2h-2v3H9l-2-2H4z"/></svg><i id="milN"></i></span>
+<span class="lamp" id="l-temp" title="Temperatura alta"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3v11M9 6h3M9 9h3M9 12h3"/><circle cx="12" cy="17" r="3"/><path d="M5 21c2-1 4 1 7 0s5-1 7 0"/></svg></span>
+<span class="lamp" id="l-bat" title="Bateria ou alternador"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="7" width="18" height="12" rx="1"/><path d="M7 7V5h3v2M14 7V5h3v2M6 13h4M15 11v4M13 13h4"/></svg></span>
+</div>
+<div>
+<div class="bar"><div><span>Acelerador</span><b id="thrT">0%</b></div><div class="track"><div class="fill" id="thrF"></div></div></div>
+<div class="bar"><div><span>Carga do motor</span><b id="loadT">0%</b></div><div class="track"><div class="fill" id="loadF"></div></div></div>
+</div>
+</div>
+<div class="smalls" id="smalls"></div>
+</main>
+<section id="v-dados" class="view scroller" hidden>
+<p class="mute" id="dadosInfo">Conecte ao carro para ver todos os dados que ele informa, atualizados em sequência.</p>
+<div class="cards" id="cards"></div>
+</section>
+<section id="v-diag" class="view scroller" hidden>
+<div class="row"><button class="main" id="readDtc">Ler códigos de falha</button><button id="readFF">Ver dados do momento da falha</button><button id="clearDtc" class="danger">Apagar códigos</button></div>
+<div id="mil" class="mute">Conecte ao carro e toque em “Ler códigos de falha”.</div>
+<div id="dtcs"></div>
+<div id="ff"></div>
+<div class="row"><button id="logb">Ver registro da conexão</button></div>
+<p class="mute small">Apagar os códigos desliga a luz de injeção, mas não conserta o defeito: se a causa continuar, a luz acende de novo. Também zera os testes internos do carro, que voltam a ficar prontos depois de alguns dias rodando.</p>
+</section>
+</div>
+<div id="rot">Gire o celular para a horizontal para ver o painel.</div>
+<dialog id="conf"><b>Apagar os códigos de falha?</b><p>Antes, desligue o motor e deixe a chave em ON. Isso apaga os códigos, os dados do momento da falha e os testes internos do carro. A luz de injeção volta se o defeito continuar.</p><div class="row"><button id="confNo">Cancelar</button><button class="danger" id="confYes">Apagar códigos</button></div></dialog>
+<dialog id="logd"><div style="display:flex;justify-content:space-between;align-items:center;gap:8px"><b>Registro da conexão</b><button id="logc">Fechar</button></div><pre id="log"></pre><button id="logcopy">Copiar registro</button></dialog>
+
+<script src="app.js"></script>
+</body>
+</html>
