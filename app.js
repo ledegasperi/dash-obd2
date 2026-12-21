@@ -98,7 +98,7 @@ function frame() {
     shownRpm += (data.rpm - shownRpm) * 0.35;
     setGauge(big, shownRpm, 0, 8000, REDLINE); big.num.textContent = Math.round(data.rpm / 10) * 10;
     $("spd").textContent = Math.round(data.spd);
-    $("gear").textContent = gearOf(data.rpm, data.spd);
+    $("gear").textContent = tcm.gear != null && performance.now() - tcm.at < 4000 ? GEAR_NAME(tcm.gear) : gearOf(data.rpm, data.spd);
     $("thrT").textContent = Math.round(data.thr) + "%"; $("thrF").style.width = data.thr + "%";
     $("loadT").textContent = Math.round(data.load) + "%"; $("loadF").style.width = data.load + "%";
     for (const s of smalls) { const v = data[s.k]; s.el.classList.toggle("off", v == null); if (v != null) { setGauge(s, v, s.lo, s.hi, s.red); s.num.textContent = s.f(v); } }
@@ -139,10 +139,31 @@ function show(v) {
 for (const b of document.querySelectorAll(".tabs button")) b.addEventListener("click", () => show(b.dataset.v));
 show("painel");
 
+/* ---------- câmbio (dados próprios da Kia, módulo 7E1, bloco 21 10) ---------- */
+// Achado comparando P, R, N e D no Sportage 2009: byte 6 = marcha atual (0 = P/N, 1 a 4, 7 = ré),
+// bytes 4-5 = rotação da turbina ×2, byte 15 = provável temperatura do óleo do câmbio (+40).
+const tcm = { gear: null, turb: null, atf: null, at: 0, fails: 0 };
+const GEAR_NAME = (g) => (g === 0 ? "P/N" : g === 7 ? "R" : g >= 1 && g <= 4 ? g + "ª" : "–");
+const TCM_CARDS = [["TG", "Marcha (do câmbio)", ""], ["TT", "Rotação da turbina", "rpm"], ["TA", "Temp. do óleo do câmbio (provável)", "°C"]];
+for (const [k, n, u] of TCM_CARDS) PIDS[k] = { n, u };
+async function readTcm() {
+  try {
+    await cmd("ATSH7E1"); await cmd("ATCRA7E9");
+    const h = cleanHex(await cmd("2110", 2000)), i = h.indexOf("6110");
+    if (i < 0) throw new Error("sem 6110");
+    const a = []; for (let j = i; j + 2 <= h.length; j += 2) a.push(parseInt(h.substr(j, 2), 16));
+    Object.assign(tcm, { gear: a[6], turb: (a[4] * 256 + a[5]) / 2, atf: a[15] - 40, at: performance.now(), fails: 0 });
+    values.TG = GEAR_NAME(a[6]); values.TT = Math.round(tcm.turb); values.TA = tcm.atf;
+    if (view === "dados") for (const [k] of TCM_CARDS) setCard(k);
+  } catch (e) { tcm.fails++; }
+  try { await cmd("ATCRA"); await cmd("ATSH7DF"); } catch (e) {}
+}
+
 function drawCards() {
   $("dadosInfo").textContent = connected ? `${supported.length} dados informados pelo carro, atualizados um após o outro.` : "Valores simulados. Conecte ao carro para ver os dados reais do Sportage.";
   $("cards").innerHTML = supported.filter((p) => PIDS[p]).map((p) => `<div class="card"><div class="k">${esc(PIDS[p].n)}</div><div class="x" id="c-${p}">–</div><small>PID 01 ${p}</small></div>`).join("") +
-    supported.filter((p) => !PIDS[p]).map((p) => `<div class="card"><div class="k">Dado sem tradução</div><div class="x" id="c-${p}">–</div><small>PID 01 ${p}</small></div>`).join("");
+    supported.filter((p) => !PIDS[p]).map((p) => `<div class="card"><div class="k">Dado sem tradução</div><div class="x" id="c-${p}">–</div><small>PID 01 ${p}</small></div>`).join("") +
+    (connected && tcm.fails < 3 ? TCM_CARDS.map(([k, n]) => `<div class="card"><div class="k">${esc(n)}</div><div class="x" id="c-${k}">–</div><small>Câmbio Kia 21 10</small></div>`).join("") : "");
   for (const p in values) setCard(p);
 }
 function setCard(pid) {
@@ -254,6 +275,7 @@ async function connect() {
     supported = [...new Set(sup)].filter((p) => !["20", "40", "60", "80"].includes(p)).sort();
     log("Dados suportados: " + supported.join(" "));
     for (const k in values) delete values[k];
+    Object.assign(tcm, { gear: null, fails: 0 });
     Object.assign(data, { rpm: 0, spd: 0, thr: 0, load: 0, ect: null, adv: null, iat: null, volt: null });
     connected = true; if (view === "dados") drawCards();
     status("Conectado · " + (dev.name || "adaptador"), "#4cc38a");
@@ -275,6 +297,7 @@ async function loop() {
     if (view === "dados") pid = supported[m++ % supported.length];
     else pid = n % 6 === 5 ? SLOW[(n / 6 | 0) % SLOW.length] : FAST[n % FAST.length];
     n++;
+    if (n % 10 === 0 && tcm.fails < 3) { await readTcm(); continue; }
     if (!pid) { await new Promise((r) => setTimeout(r, 500)); continue; }
     try {
       const b = bytes(await cmd("01" + pid), "41" + pid);

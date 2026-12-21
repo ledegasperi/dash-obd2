@@ -87,7 +87,7 @@ dialog pre{max-height:50vh;overflow:auto;font:13px/1.4 ui-monospace,monospace;ba
 <body>
 <div id="app">
 <header>
-<h1>Dash OBD2 <small style="font-size:13px;color:#9aa6b2;font-weight:500">v4</small></h1>
+<h1>Dash OBD2 <small style="font-size:13px;color:#9aa6b2;font-weight:500">v5</small></h1>
 <div class="chip"><span class="dot" id="dot"></span><span id="status">Simulação</span></div>
 <nav class="tabs" aria-label="Telas"><button data-v="painel" aria-pressed="true">Painel</button><button data-v="dados">Todos os dados</button><button data-v="diag">Diagnóstico</button></nav>
 <button class="main" id="conn">Conectar</button>
@@ -138,6 +138,6 @@ dialog pre{max-height:50vh;overflow:auto;font:13px/1.4 ui-monospace,monospace;ba
 <dialog id="conf"><b>Apagar os códigos de falha?</b><p>Antes, desligue o motor e deixe a chave em ON. Isso apaga os códigos, os dados do momento da falha e os testes internos do carro. A luz de injeção volta se o defeito continuar.</p><div class="row"><button id="confNo">Cancelar</button><button class="danger" id="confYes">Apagar códigos</button></div></dialog>
 <dialog id="logd"><div style="display:flex;justify-content:space-between;align-items:center;gap:8px"><b>Registro da conexão</b><button id="logc">Fechar</button></div><pre id="log"></pre><button id="logcopy">Copiar registro</button></dialog>
 
-<script src="app.js?v=4"></script>
+<script src="app.js?v=5"></script>
 </body>
 </html>
