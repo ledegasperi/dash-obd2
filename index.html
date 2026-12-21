@@ -65,7 +65,14 @@ button.danger{background:#3a1218;border-color:#6b1f2a;color:#ffd5da}
 h2{font:700 22px "Barlow Condensed",sans-serif;margin:16px 0 6px}
 .small{font-size:13px;max-width:70ch}
 #mil b{color:#fff}
+.sg{display:flex;align-items:flex-end;gap:14px}
+.gear{display:flex;flex-direction:column;align-items:center;background:var(--card);border-radius:12px;padding:4px 12px 2px}
+.gear b{font:700 clamp(28px,12vh,52px)/1 "Barlow Condensed",sans-serif;color:var(--acc)}
+.gear span{font-size:12px}
+#kia pre{white-space:pre-wrap;font:12px/1.4 ui-monospace,monospace;background:var(--card);padding:10px;border-radius:10px;max-height:40vh;overflow:auto}
 .lamps{display:flex;gap:10px}
+.lrow{display:flex;align-items:center;justify-content:space-between;gap:8px;flex-wrap:wrap}
+
 .lamp{position:relative;width:38px;height:30px;color:#2a333e}
 .lamp svg{width:100%;height:100%;fill:none;stroke:currentColor;stroke-width:1.8;stroke-linejoin:round}
 #l-mil svg{fill:currentColor;stroke:none}
@@ -88,11 +95,13 @@ dialog pre{max-height:50vh;overflow:auto;font:13px/1.4 ui-monospace,monospace;ba
 <main id="v-painel" class="view">
 <div class="big" id="rpm"></div>
 <div class="mid">
-<div class="spd"><div class="mute">Velocidade</div><b id="spd">0</b><span class="mute">km/h</span></div>
-<div class="lamps" aria-label="Luzes de aviso">
+<div class="spd"><div class="mute">Velocidade</div><div class="sg"><b id="spd">0</b><div class="gear" title="Marcha estimada"><b id="gear">–</b><span class="mute">marcha</span></div></div><span class="mute">km/h</span></div>
+<div class="lrow"><div class="lamps" aria-label="Luzes de aviso">
 <span class="lamp" id="l-mil" title="Luz de injeção"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 9h3l2-2h6v3h2v-2h3v8h-3v-2h-2v3H9l-2-2H4z"/></svg><i id="milN"></i></span>
 <span class="lamp" id="l-temp" title="Temperatura alta"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3v11M9 6h3M9 9h3M9 12h3"/><circle cx="12" cy="17" r="3"/><path d="M5 21c2-1 4 1 7 0s5-1 7 0"/></svg></span>
 <span class="lamp" id="l-bat" title="Bateria ou alternador"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="7" width="18" height="12" rx="1"/><path d="M7 7V5h3v2M14 7V5h3v2M6 13h4M15 11v4M13 13h4"/></svg></span>
+</div>
+
 </div>
 <div>
 <div class="bar"><div><span>Acelerador</span><b id="thrT">0%</b></div><div class="track"><div class="fill" id="thrF"></div></div></div>
@@ -110,6 +119,10 @@ dialog pre{max-height:50vh;overflow:auto;font:13px/1.4 ui-monospace,monospace;ba
 <div id="mil" class="mute">Conecte ao carro e toque em “Ler códigos de falha”.</div>
 <div id="dtcs"></div>
 <div id="ff"></div>
+<h2>Teste de dados próprios da Kia</h2>
+<p class="mute small">Pergunta aos módulos do motor, câmbio, painel de instrumentos, carroceria e ABS por dados que não fazem parte do OBD2 genérico, como nível de combustível e marcha engatada. Só faz leituras, nada é alterado no carro. Leva cerca de 2 minutos: deixe o motor ligado e o carro parado.</p>
+<div class="row"><button id="kiaTest">Rodar teste Kia</button><button id="kiaCopy">Copiar resultado</button></div>
+<div id="kia" class="mute"></div>
 <div class="row"><button id="logb">Ver registro da conexão</button></div>
 <p class="mute small">Apagar os códigos desliga a luz de injeção, mas não conserta o defeito: se a causa continuar, a luz acende de novo. Também zera os testes internos do carro, que voltam a ficar prontos depois de alguns dias rodando.</p>
 </section>

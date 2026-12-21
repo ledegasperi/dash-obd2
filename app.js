@@ -98,6 +98,7 @@ function frame() {
     shownRpm += (data.rpm - shownRpm) * 0.35;
     setGauge(big, shownRpm, 0, 8000, REDLINE); big.num.textContent = Math.round(data.rpm / 10) * 10;
     $("spd").textContent = Math.round(data.spd);
+    $("gear").textContent = gearOf(data.rpm, data.spd);
     $("thrT").textContent = Math.round(data.thr) + "%"; $("thrF").style.width = data.thr + "%";
     $("loadT").textContent = Math.round(data.load) + "%"; $("loadF").style.width = data.load + "%";
     for (const s of smalls) { const v = data[s.k]; s.el.classList.toggle("off", v == null); if (v != null) { setGauge(s, v, s.lo, s.hi, s.red); s.num.textContent = s.f(v); } }
@@ -109,6 +110,22 @@ function frame() {
   requestAnimationFrame(frame);
 }
 requestAnimationFrame(frame);
+
+/* ---------- marcha estimada ---------- */
+// Câmbio automático de 4 marchas do Sportage 2.0 (F4A42): relações 2,842 / 1,529 / 1,000 / 0,712,
+// diferencial ~4,2 e pneu 235/60 R16 (~2,16 m por volta). Dá rpm por km/h em cada marcha.
+// Aproximado: o conversor de torque patina, então em arrancadas a marcha pode aparecer uma acima.
+const GEARS = [2.842, 1.529, 1.0, 0.712], FINAL = 4.2, TIRE_M = 2.16;
+const RPM_PER_KMH = GEARS.map((g) => g * FINAL * 1000 / 60 / TIRE_M);
+let lastGear = "–";
+function gearOf(rpm, kmh) {
+  if (kmh < 4 || rpm < 500) return (lastGear = kmh < 4 ? "–" : lastGear);
+  const r = rpm / kmh;
+  let best = 0, err = 1e9;
+  RPM_PER_KMH.forEach((x, i) => { const e = Math.abs(Math.log(r / x)); if (e < err) { err = e; best = i; } });
+  if (err > 0.35) return lastGear; // trocando de marcha ou conversor patinando muito
+  return (lastGear = best + 1 + "ª");
+}
 
 /* ---------- telas ---------- */
 let view = "painel";
@@ -253,7 +270,7 @@ const FAST = ["0C", "0D", "11", "0C", "04"], SLOW = ["05", "0E", "0F", "42", "01
 async function loop() {
   let n = 0, m = 0, errs = 0;
   while (running) {
-    if (view === "diag") { await new Promise((r) => setTimeout(r, 300)); continue; }
+    if (view === "diag" || kiaBusy) { await new Promise((r) => setTimeout(r, 300)); continue; }
     let pid;
     if (view === "dados") pid = supported[m++ % supported.length];
     else pid = n % 6 === 5 ? SLOW[(n / 6 | 0) % SLOW.length] : FAST[n % FAST.length];
@@ -351,6 +368,43 @@ async function clearDtcs() {
 }
 $("readDtc").addEventListener("click", readDtcs);
 $("readFF").addEventListener("click", readFreeze);
+
+/* ---------- teste de dados próprios da Kia (só leitura) ---------- */
+// Módulos: [pedido, resposta, nome]. Serviços 21 (KWP, "local ID") e 22 (UDS, "DID") são apenas leitura.
+const MODULES = [["7E0", "7E8", "Motor"], ["7E1", "7E9", "Câmbio"], ["7C6", "7CE", "Painel de instrumentos"], ["7A0", "7A8", "Carroceria"], ["7D1", "7D9", "ABS"]];
+const KIA_CMDS = ["2101", "2102", "2103", "2104", "2105", "2106", "2107", "2108", "2110", "2111", "2120", "2130",
+  "22B001", "22B002", "22B003", "22B004", "22B005", "22B006", "22B007", "22B008", "22B009", "22B00A", "22B00B", "22B00C",
+  "220100", "220101", "220102", "220103", "22F190", "22F18C"];
+let kiaOut = [], kiaBusy = false;
+async function kiaTest() {
+  if (needConn()) return;
+  const wasView = view; kiaOut = [];
+  $("kia").textContent = "Preparando…";
+  const btn = $("kiaTest"); btn.disabled = true; kiaBusy = true;
+  try {
+    for (const [tx, rx, name] of MODULES) {
+      await cmd("ATSH" + tx); let filt = true;
+      try { const r = await cmd("ATCRA" + rx); filt = !/\?/.test(r); } catch (e) { filt = false; }
+      let found = 0;
+      for (let i = 0; i < KIA_CMDS.length; i++) {
+        const c = KIA_CMDS[i];
+        $("kia").textContent = `${name}: ${i + 1} de ${KIA_CMDS.length}…`;
+        let r = ""; try { r = await cmd(c, 3000); } catch (e) { continue; }
+        const h = hexOf(r), pos = (c.startsWith("21") ? "61" : "62") + c.slice(2);
+        if (h.includes(pos)) { found++; kiaOut.push(`${name} ${tx} ${c}: ${r.replace(/\s+/g, " ").trim()}`); }
+        else if (/^7F/.test(h) || h.includes("7F" + c.slice(0, 2))) { /* recusado: não existe */ }
+      }
+      kiaOut.push(`${name} ${tx}: ${found} resposta(s)${filt ? "" : " (filtro não aceito)"}`);
+    }
+  } catch (e) { kiaOut.push("Erro: " + e.message); }
+  try { await cmd("ATCRA"); await cmd("ATSH7DF"); } catch (e) {}
+  btn.disabled = false; kiaBusy = false;
+  const pre = document.createElement("pre"); pre.textContent = kiaOut.join("\n") || "Nenhum módulo respondeu.";
+  $("kia").textContent = "Pronto. Toque em Copiar resultado e me mande na conversa.";
+  $("kia").appendChild(pre);
+}
+$("kiaTest").addEventListener("click", kiaTest);
+$("kiaCopy").addEventListener("click", async () => { try { await navigator.clipboard.writeText(kiaOut.join("\n")); $("kiaCopy").textContent = "Copiado"; } catch (e) { $("kiaCopy").textContent = "Não deu, use o registro"; } });
 $("clearDtc").addEventListener("click", () => { if (!needConn()) $("conf").showModal(); });
 $("confNo").addEventListener("click", () => $("conf").close());
 $("confYes").addEventListener("click", clearDtcs);
