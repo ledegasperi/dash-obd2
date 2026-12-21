@@ -404,6 +404,32 @@ async function kiaTest() {
   $("kia").appendChild(pre);
 }
 $("kiaTest").addEventListener("click", kiaTest);
+
+// Amostras do câmbio e do motor em cada situação, para comparar byte a byte.
+const CAP = [["7E1", "7E9", "Câmbio", ["2101", "2110"]], ["7E0", "7E8", "Motor", ["2101", "2102", "2103", "2104", "2105"]]];
+let capOut = [];
+const cleanHex = (raw) => raw.toUpperCase().split(/[\r\n]+/).map((l) => l.replace(/\s/g, "")).filter((l) => /^[0-9A-F:]+$/.test(l) && !/^[0-9A-F]{3}$/.test(l)).map((l) => l.replace(/^[0-9A-F]:/, "")).join("");
+async function capture() {
+  if (needConn()) return;
+  const label = $("capLabel").value, btn = $("capGo");
+  btn.disabled = true; kiaBusy = true; $("cap").textContent = "Capturando " + label + "…";
+  const t = new Date().toLocaleTimeString();
+  try {
+    for (const p of ["0C", "0D"]) { const b = bytes(await cmd("01" + p), "41" + p); if (b) store(p, b); }
+    for (const [tx, rx, name, cmds] of CAP) {
+      await cmd("ATSH" + tx); try { await cmd("ATCRA" + rx); } catch (e) {}
+      for (const c of cmds) { let r = ""; try { r = await cmd(c, 3000); } catch (e) { r = "sem resposta"; } capOut.push(`[${label}] ${t} ${name} ${c}: ${cleanHex(r) || r.trim()}`); }
+    }
+    capOut.push(`[${label}] rpm ${Math.round(data.rpm)} km/h ${Math.round(data.spd)}`);
+  } catch (e) { capOut.push("Erro: " + e.message); }
+  try { await cmd("ATCRA"); await cmd("ATSH7DF"); } catch (e) {}
+  btn.disabled = false; kiaBusy = false;
+  const n = new Set(capOut.map((l) => l.match(/^\[(.*?)\]/)?.[1]).filter(Boolean)).size;
+  $("cap").textContent = `${n} situação(ões) capturada(s). Última: ${label}.`;
+  const sel = $("capLabel"); if (sel.selectedIndex < sel.options.length - 1) sel.selectedIndex++;
+}
+$("capGo").addEventListener("click", capture);
+$("capCopy").addEventListener("click", async () => { try { await navigator.clipboard.writeText(capOut.join("\n")); $("capCopy").textContent = "Copiado"; } catch (e) { $("capCopy").textContent = "Não deu copiar"; } });
 $("kiaCopy").addEventListener("click", async () => { try { await navigator.clipboard.writeText(kiaOut.join("\n")); $("kiaCopy").textContent = "Copiado"; } catch (e) { $("kiaCopy").textContent = "Não deu, use o registro"; } });
 $("clearDtc").addEventListener("click", () => { if (!needConn()) $("conf").showModal(); });
 $("confNo").addEventListener("click", () => $("conf").close());

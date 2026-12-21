@@ -69,7 +69,8 @@ h2{font:700 22px "Barlow Condensed",sans-serif;margin:16px 0 6px}
 .gear{display:flex;flex-direction:column;align-items:center;background:var(--card);border-radius:12px;padding:4px 12px 2px}
 .gear b{font:700 clamp(28px,12vh,52px)/1 "Barlow Condensed",sans-serif;color:var(--acc)}
 .gear span{font-size:12px}
-#kia pre{white-space:pre-wrap;font:12px/1.4 ui-monospace,monospace;background:var(--card);padding:10px;border-radius:10px;max-height:40vh;overflow:auto}
+select{font:16px Barlow,sans-serif;min-height:40px;border-radius:10px;background:#161b22;color:var(--ink);border:1px solid var(--line);padding:0 8px}
+#kia pre,#cap pre{white-space:pre-wrap;font:12px/1.4 ui-monospace,monospace;background:var(--card);padding:10px;border-radius:10px;max-height:40vh;overflow:auto}
 .lamps{display:flex;gap:10px}
 .lrow{display:flex;align-items:center;justify-content:space-between;gap:8px;flex-wrap:wrap}
 
@@ -86,7 +87,7 @@ dialog pre{max-height:50vh;overflow:auto;font:13px/1.4 ui-monospace,monospace;ba
 <body>
 <div id="app">
 <header>
-<h1>Dash OBD2 <small style="font-size:13px;color:#9aa6b2;font-weight:500">v3</small></h1>
+<h1>Dash OBD2 <small style="font-size:13px;color:#9aa6b2;font-weight:500">v4</small></h1>
 <div class="chip"><span class="dot" id="dot"></span><span id="status">Simulação</span></div>
 <nav class="tabs" aria-label="Telas"><button data-v="painel" aria-pressed="true">Painel</button><button data-v="dados">Todos os dados</button><button data-v="diag">Diagnóstico</button></nav>
 <button class="main" id="conn">Conectar</button>
@@ -123,6 +124,12 @@ dialog pre{max-height:50vh;overflow:auto;font:13px/1.4 ui-monospace,monospace;ba
 <p class="mute small">Pergunta aos módulos do motor, câmbio, painel de instrumentos, carroceria e ABS por dados que não fazem parte do OBD2 genérico, como nível de combustível e marcha engatada. Só faz leituras, nada é alterado no carro. Leva cerca de 2 minutos: deixe o motor ligado e o carro parado.</p>
 <div class="row"><button id="kiaTest">Rodar teste Kia</button><button id="kiaCopy">Copiar resultado</button></div>
 <div id="kia" class="mute"></div>
+<h2>Capturar amostras para achar a marcha</h2>
+<p class="mute small">Escolha a situação, deixe o carro nela por alguns segundos e toque em Capturar. Faça uma captura para cada situação da lista. No fim, toque em Copiar amostras e me mande. Comparando as amostras eu descubro onde o câmbio guarda a marcha e a temperatura do óleo do câmbio.</p>
+<div class="row"><label for="capLabel" class="mute">Situação</label>
+<select id="capLabel"><option>P, motor ligado</option><option>R, parado com freio</option><option>N, parado</option><option>D, parado com freio</option><option>D, andando em 1ª (até 15 km/h)</option><option>D, andando em 2ª (25 a 35 km/h)</option><option>D, andando em 3ª (45 a 60 km/h)</option><option>D, andando em 4ª (70 km/h ou mais)</option></select>
+<button id="capGo">Capturar</button><button id="capCopy">Copiar amostras</button></div>
+<div id="cap" class="mute"></div>
 <div class="row"><button id="logb">Ver registro da conexão</button></div>
 <p class="mute small">Apagar os códigos desliga a luz de injeção, mas não conserta o defeito: se a causa continuar, a luz acende de novo. Também zera os testes internos do carro, que voltam a ficar prontos depois de alguns dias rodando.</p>
 </section>
@@ -131,6 +138,6 @@ dialog pre{max-height:50vh;overflow:auto;font:13px/1.4 ui-monospace,monospace;ba
 <dialog id="conf"><b>Apagar os códigos de falha?</b><p>Antes, desligue o motor e deixe a chave em ON. Isso apaga os códigos, os dados do momento da falha e os testes internos do carro. A luz de injeção volta se o defeito continuar.</p><div class="row"><button id="confNo">Cancelar</button><button class="danger" id="confYes">Apagar códigos</button></div></dialog>
 <dialog id="logd"><div style="display:flex;justify-content:space-between;align-items:center;gap:8px"><b>Registro da conexão</b><button id="logc">Fechar</button></div><pre id="log"></pre><button id="logcopy">Copiar registro</button></dialog>
 
-<script src="app.js?v=3"></script>
+<script src="app.js?v=4"></script>
 </body>
 </html>
