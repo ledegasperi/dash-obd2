@@ -109,7 +109,8 @@ function frame() {
     $("l-temp").classList.toggle("hot", data.ect != null && data.ect >= 112);
     $("l-temp").classList.toggle("on", data.ect != null && data.ect >= 105 && data.ect < 112);
     // bateria: com motor girando, abaixo de 12,8 V indica alternador sem carregar; parado, abaixo de 11,8 V
-    $("l-bat").classList.toggle("hot", data.volt != null && (data.rpm > 600 ? data.volt < 12.8 : data.volt < 11.8));
+    const bt = TILES.find((t) => t.k === "volt"), bl = data.volt == null ? 0 : bt.lvl(data.volt);
+    $("l-bat").classList.toggle("hot", bl === 2); $("l-bat").classList.toggle("on", bl === 1);
   }
   requestAnimationFrame(frame);
 }
