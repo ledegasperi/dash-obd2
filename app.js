@@ -152,13 +152,18 @@ const SEGS = 48, SHIFT = 6000;
 $("segs").innerHTML = [...Array(SEGS)].map((_, i) => { const r = (i + 1) / SEGS * 8000; const c = r > REDLINE ? "#ff3b4e" : r > SHIFT - 1000 ? "#ffb000" : r > 3000 ? "#ff7a1a" : "#36c48a"; return `<div class="seg" style="--c:${c}"></div>`; }).join("");
 $("rlab").innerHTML = [1, 2, 3, 4, 5, 6, 7, 8].map((n) => `<span style="${n * 1000 > REDLINE ? "color:#ff5468" : ""}">${n}</span>`).join("");
 const segEls = [...$("segs").children];
+// lvl: 0 normal, 1 amarelo, 2 vermelho. hold: segundos que o nível precisa durar antes de aparecer.
+const running_ = () => data.rpm > 400;
 const TILES = [
-  { k: "ect", n: "Temp. do motor", u: "°C", lo: 40, hi: 120, warn: (v) => v >= 105, hot: (v) => v >= 112, f: (v) => Math.round(v) },
-  { k: "iat", n: "Temp. de admissão", u: "°C", lo: 0, hi: 80, warn: (v) => v >= 65, f: (v) => Math.round(v) },
-  { k: "atf", n: "Óleo do câmbio", u: "°C", lo: 20, hi: 130, warn: (v) => v >= 105, hot: (v) => v >= 120, f: (v) => Math.round(v) },
-  { k: "volt", n: "Bateria", u: "V", lo: 11, hi: 15, hot: (v) => v < 12.4 || v > 15.2, f: (v) => v.toFixed(1) },
-  { k: "thr", n: "Acelerador", u: "%", lo: 0, hi: 100, f: (v) => Math.round(v) },
-  { k: "load", n: "Carga do motor", u: "%", lo: 0, hi: 100, f: (v) => Math.round(v) }
+  { k: "ect", n: "Temp. do motor", u: "°C", lo: 40, hi: 120, lvl: (v) => (v >= 112 ? 2 : v >= 105 ? 1 : 0), f: (v) => Math.round(v) },
+  { k: "iat", n: "Temp. de admissão", u: "°C", lo: 0, hi: 80, lvl: (v) => (v >= 65 ? 1 : 0), f: (v) => Math.round(v) },
+  { k: "atf", n: "Óleo do câmbio", u: "°C", lo: 20, hi: 130, lvl: (v) => (v >= 120 ? 2 : v >= 105 ? 1 : 0), f: (v) => Math.round(v) },
+  // motor ligado: abaixo de 13,2 V o alternador carrega pouco, abaixo de 12,5 V não carrega, acima de 15 V sobrecarga.
+  // motor desligado: abaixo de 12,2 V a bateria está fraca.
+  { k: "volt", n: "Bateria", u: "V", lo: 11, hi: 15, hold: 5, lvl: (v) => (running_() ? (v < 12.5 || v > 15 ? 2 : v < 13.2 ? 1 : 0) : v < 12.2 ? 1 : 0), f: (v) => v.toFixed(1) },
+  { k: "thr", n: "Acelerador", u: "%", lo: 0, hi: 100, lvl: () => 0, f: (v) => Math.round(v) },
+  // carga alta é normal ao acelerar; só avisa se durar alguns segundos, e sem piscar.
+  { k: "load", n: "Carga do motor", u: "%", lo: 0, hi: 100, hold: 3, steady: true, lvl: (v) => (v > 90 ? 2 : v > 80 ? 1 : 0), f: (v) => Math.round(v) }
 ];
 $("tiles").innerHTML = TILES.map((t) => `<div class="tile" id="t-${t.k}"><div class="tl">${t.n}</div><div class="tv"><b>–</b><span> ${t.u}</span></div><div class="tb"><i></i></div></div>`).join("");
 for (const t of TILES) { const el = $("t-" + t.k); t.el = el; t.v = el.querySelector("b"); t.bar = el.querySelector("i"); }
@@ -176,14 +181,19 @@ function drawSport(gearTxt) {
     const v = src[t.k]; t.el.classList.toggle("off", v == null);
     if (v == null) continue;
     t.v.textContent = t.f(v); t.bar.style.width = Math.max(0, Math.min(100, (v - t.lo) / (t.hi - t.lo) * 100)) + "%";
-    const hot = !!(t.hot && t.hot(v));
-    t.el.classList.toggle("hot", hot);
-    t.el.classList.toggle("warn", !hot && !!(t.warn && t.warn(v)));
+    const want = t.lvl(v), now = performance.now();
+    if (want !== t.want) { t.want = want; t.since = now; }
+    if (want <= (t.shown || 0) || now - t.since >= (t.hold || 0) * 1000) t.shown = want;
+    t.el.classList.toggle("hot", t.shown === 2);
+    t.el.classList.toggle("warn", t.shown === 1);
+    t.el.classList.toggle("steady", !!t.steady);
   }
   $("s-mil").classList.toggle("on", !!data.mil);
   $("s-temp").classList.toggle("hot", data.ect != null && data.ect >= 112);
   $("s-temp").classList.toggle("on", data.ect != null && data.ect >= 105 && data.ect < 112);
-  $("s-bat").classList.toggle("hot", data.volt != null && (data.rpm > 600 ? data.volt < 12.8 : data.volt < 11.8));
+  const bat = TILES.find((t) => t.k === "volt").shown || 0;
+  $("s-bat").classList.toggle("hot", bat === 2);
+  $("s-bat").classList.toggle("on", bat === 1);
 }
 show("painel");
 
@@ -236,10 +246,10 @@ function simStep() {
   const spd = Math.max(0, 55 + 55 * Math.sin(simT * .12) + 8 * Math.sin(simT * .5));
   const g = spd < 18 ? 1 : spd < 42 ? 2 : spd < 72 ? 3 : 4;
   const rpm = Math.max(760, spd * RPM_PER_KMH[g - 1] * (1 + thr / 900));
-  const demo = location.hash === "#alerta"; // prévia dos alertas: motor 108 °C, câmbio 122 °C
+  const demo = location.hash === "#alerta"; // prévia dos alertas: motor 108 °C, câmbio 122 °C, bateria 12,3 V, carga 95%
   Object.assign(tcm, { gear: spd < 1 ? 0 : g, atf: demo ? 122 : 72, at: performance.now() });
-  const fake = { "04": [thr * 2.04 + 30], "05": [demo ? 148 : 129], "06": [128 + 3 * Math.sin(simT)], "07": [131], "0B": [100 - thr * .6], "0C": [Math.floor(rpm * 4 / 256), Math.floor(rpm * 4) % 256], "0D": [spd],
-    "0E": [(32 - thr * .18 + 64) * 2], "0F": [76 + 4 * Math.sin(simT * .1)], "11": [thr * 2.55], "42": [55, 30 + 150 * (.5 + .5 * Math.sin(simT * .9)) | 0], "33": [93], "46": [67], "14": [90 + 80 * (Math.sin(simT * 6) > 0)], "15": [140] };
+  const fake = { "04": [demo ? 242 : thr * 2.04 + 30], "05": [demo ? 148 : 129], "06": [128 + 3 * Math.sin(simT)], "07": [131], "0B": [100 - thr * .6], "0C": [Math.floor(rpm * 4 / 256), Math.floor(rpm * 4) % 256], "0D": [spd],
+    "0E": [(32 - thr * .18 + 64) * 2], "0F": [76 + 4 * Math.sin(simT * .1)], "11": [thr * 2.55], "42": demo ? [48, 12] : [55, 30 + 150 * (.5 + .5 * Math.sin(simT * .9)) | 0], "33": [93], "46": [67], "14": [90 + 80 * (Math.sin(simT * 6) > 0)], "15": [140] };
   for (const p in fake) store(p, fake[p].map((x) => Math.max(0, Math.min(255, Math.round(x)))));
 }
 function simOn(on) {
