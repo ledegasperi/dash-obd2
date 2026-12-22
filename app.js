@@ -106,7 +106,8 @@ function frame() {
     $("loadT").textContent = Math.round(data.load) + "%"; $("loadF").style.width = data.load + "%";
     for (const s of smalls) { const v = data[s.k]; s.el.classList.toggle("off", v == null); if (v != null) { setGauge(s, v, s.lo, s.hi, s.red); s.num.textContent = s.f(v); } }
     $("l-mil").classList.toggle("on", !!data.mil); $("milN").textContent = data.dtcN ? data.dtcN : "";
-    $("l-temp").classList.toggle("hot", data.ect != null && data.ect >= 105);
+    $("l-temp").classList.toggle("hot", data.ect != null && data.ect >= 112);
+    $("l-temp").classList.toggle("on", data.ect != null && data.ect >= 105 && data.ect < 112);
     // bateria: com motor girando, abaixo de 12,8 V indica alternador sem carregar; parado, abaixo de 11,8 V
     $("l-bat").classList.toggle("hot", data.volt != null && (data.rpm > 600 ? data.volt < 12.8 : data.volt < 11.8));
   }
@@ -152,9 +153,9 @@ $("segs").innerHTML = [...Array(SEGS)].map((_, i) => { const r = (i + 1) / SEGS 
 $("rlab").innerHTML = [1, 2, 3, 4, 5, 6, 7, 8].map((n) => `<span style="${n * 1000 > REDLINE ? "color:#ff5468" : ""}">${n}</span>`).join("");
 const segEls = [...$("segs").children];
 const TILES = [
-  { k: "ect", n: "Temp. do motor", u: "°C", lo: 40, hi: 120, hot: (v) => v >= 105, f: (v) => Math.round(v) },
-  { k: "iat", n: "Temp. de admissão", u: "°C", lo: 0, hi: 80, hot: (v) => v >= 65, f: (v) => Math.round(v) },
-  { k: "atf", n: "Óleo do câmbio", u: "°C", lo: 20, hi: 130, hot: (v) => v >= 115, f: (v) => Math.round(v) },
+  { k: "ect", n: "Temp. do motor", u: "°C", lo: 40, hi: 120, warn: (v) => v >= 105, hot: (v) => v >= 112, f: (v) => Math.round(v) },
+  { k: "iat", n: "Temp. de admissão", u: "°C", lo: 0, hi: 80, warn: (v) => v >= 65, f: (v) => Math.round(v) },
+  { k: "atf", n: "Óleo do câmbio", u: "°C", lo: 20, hi: 130, warn: (v) => v >= 105, hot: (v) => v >= 120, f: (v) => Math.round(v) },
   { k: "volt", n: "Bateria", u: "V", lo: 11, hi: 15, hot: (v) => v < 12.4 || v > 15.2, f: (v) => v.toFixed(1) },
   { k: "thr", n: "Acelerador", u: "%", lo: 0, hi: 100, f: (v) => Math.round(v) },
   { k: "load", n: "Carga do motor", u: "%", lo: 0, hi: 100, f: (v) => Math.round(v) }
@@ -170,15 +171,18 @@ function drawSport(gearTxt) {
   $("sSpd").textContent = Math.round(data.spd);
   $("sRpm").textContent = Math.round(data.rpm / 10) * 10;
   $("sGear").textContent = gearTxt.replace("ª", "");
-  const src = { ...data, atf: tcm.atf != null && performance.now() - tcm.at < 10000 ? tcm.atf : simTimer ? 72 : null };
+  const src = { ...data, atf: tcm.atf != null && performance.now() - tcm.at < 10000 ? tcm.atf : null };
   for (const t of TILES) {
     const v = src[t.k]; t.el.classList.toggle("off", v == null);
     if (v == null) continue;
     t.v.textContent = t.f(v); t.bar.style.width = Math.max(0, Math.min(100, (v - t.lo) / (t.hi - t.lo) * 100)) + "%";
-    t.el.classList.toggle("hot", !!(t.hot && t.hot(v)));
+    const hot = !!(t.hot && t.hot(v));
+    t.el.classList.toggle("hot", hot);
+    t.el.classList.toggle("warn", !hot && !!(t.warn && t.warn(v)));
   }
   $("s-mil").classList.toggle("on", !!data.mil);
-  $("s-temp").classList.toggle("hot", data.ect != null && data.ect >= 105);
+  $("s-temp").classList.toggle("hot", data.ect != null && data.ect >= 112);
+  $("s-temp").classList.toggle("on", data.ect != null && data.ect >= 105 && data.ect < 112);
   $("s-bat").classList.toggle("hot", data.volt != null && (data.rpm > 600 ? data.volt < 12.8 : data.volt < 11.8));
 }
 show("painel");
@@ -232,8 +236,9 @@ function simStep() {
   const spd = Math.max(0, 55 + 55 * Math.sin(simT * .12) + 8 * Math.sin(simT * .5));
   const g = spd < 18 ? 1 : spd < 42 ? 2 : spd < 72 ? 3 : 4;
   const rpm = Math.max(760, spd * RPM_PER_KMH[g - 1] * (1 + thr / 900));
-  Object.assign(tcm, { gear: spd < 1 ? 0 : g, atf: 72, at: performance.now() });
-  const fake = { "04": [thr * 2.04 + 30], "05": [129], "06": [128 + 3 * Math.sin(simT)], "07": [131], "0B": [100 - thr * .6], "0C": [Math.floor(rpm * 4 / 256), Math.floor(rpm * 4) % 256], "0D": [spd],
+  const demo = location.hash === "#alerta"; // prévia dos alertas: motor 108 °C, câmbio 122 °C
+  Object.assign(tcm, { gear: spd < 1 ? 0 : g, atf: demo ? 122 : 72, at: performance.now() });
+  const fake = { "04": [thr * 2.04 + 30], "05": [demo ? 148 : 129], "06": [128 + 3 * Math.sin(simT)], "07": [131], "0B": [100 - thr * .6], "0C": [Math.floor(rpm * 4 / 256), Math.floor(rpm * 4) % 256], "0D": [spd],
     "0E": [(32 - thr * .18 + 64) * 2], "0F": [76 + 4 * Math.sin(simT * .1)], "11": [thr * 2.55], "42": [55, 30 + 150 * (.5 + .5 * Math.sin(simT * .9)) | 0], "33": [93], "46": [67], "14": [90 + 80 * (Math.sin(simT * 6) > 0)], "15": [140] };
   for (const p in fake) store(p, fake[p].map((x) => Math.max(0, Math.min(255, Math.round(x)))));
 }

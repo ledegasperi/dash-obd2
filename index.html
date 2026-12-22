@@ -88,7 +88,11 @@ h2{font:700 22px "Barlow Condensed",sans-serif;margin:16px 0 6px}
 .tile .tl{font-size:clamp(11px,3vh,13px);color:#c9d2db;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .tile .tv{font:700 clamp(20px,8vh,34px)/1 "Barlow Condensed",sans-serif;color:#fff}.tile .tv span{font-size:.5em;font-weight:500;color:var(--mute)}
 .tile .tb{height:5px;border-radius:3px;background:var(--line);overflow:hidden}.tile .tb i{display:block;height:100%;width:0;background:var(--acc)}
-.tile.hot .tv{color:#ff5468}.tile.hot .tb i{background:#ff3b4e}.tile.off{opacity:.35}
+.tile{transition:background .3s}
+.tile.warn{background:#ffb000}.tile.warn .tl,.tile.warn .tv,.tile.warn .tv span{color:#1a1100}.tile.warn .tb{background:#00000033}.tile.warn .tb i{background:#1a1100}
+.tile.hot{background:#d81f33;animation:pulse 1s ease-in-out infinite}.tile.hot .tl,.tile.hot .tv,.tile.hot .tv span{color:#fff}.tile.hot .tb{background:#00000040}.tile.hot .tb i{background:#fff}
+@keyframes pulse{50%{background:#8f0f1d}}
+@media (prefers-reduced-motion:reduce){.tile.hot{animation:none}}.tile.off{opacity:.35}
 .sg{display:flex;align-items:flex-end;gap:14px}
 .gear{display:flex;flex-direction:column;align-items:center;background:var(--card);border-radius:12px;padding:4px 12px 2px}
 .gear b{font:700 clamp(28px,12vh,52px)/1 "Barlow Condensed",sans-serif;color:var(--acc)}
@@ -111,7 +115,7 @@ dialog pre{max-height:50vh;overflow:auto;font:13px/1.4 ui-monospace,monospace;ba
 <body>
 <div id="app">
 <header>
-<h1>Dash OBD2 <small style="font-size:13px;color:#9aa6b2;font-weight:500">v7</small></h1>
+<h1>Dash OBD2 <small style="font-size:13px;color:#9aa6b2;font-weight:500">v8</small></h1>
 <div class="chip"><span class="dot" id="dot"></span><span id="status">Simulação</span></div>
 <nav class="tabs" aria-label="Telas"><button data-v="painel" aria-pressed="true">Painel</button><button data-v="dados">Todos os dados</button><button data-v="diag">Diagnóstico</button></nav>
 <button class="main" id="conn">Conectar</button>
@@ -178,6 +182,6 @@ dialog pre{max-height:50vh;overflow:auto;font:13px/1.4 ui-monospace,monospace;ba
 <dialog id="conf"><b>Apagar os códigos de falha?</b><p>Antes, desligue o motor e deixe a chave em ON. Isso apaga os códigos, os dados do momento da falha e os testes internos do carro. A luz de injeção volta se o defeito continuar.</p><div class="row"><button id="confNo">Cancelar</button><button class="danger" id="confYes">Apagar códigos</button></div></dialog>
 <dialog id="logd"><div style="display:flex;justify-content:space-between;align-items:center;gap:8px"><b>Registro da conexão</b><button id="logc">Fechar</button></div><pre id="log"></pre><button id="logcopy">Copiar registro</button></dialog>
 
-<script src="app.js?v=7"></script>
+<script src="app.js?v=8"></script>
 </body>
 </html>
