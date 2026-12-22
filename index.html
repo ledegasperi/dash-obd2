@@ -76,7 +76,7 @@ h2{font:700 22px "Barlow Condensed",sans-serif;margin:16px 0 6px}
 .rlab{display:grid;grid-template-columns:repeat(8,minmax(0,1fr));font:600 clamp(11px,3vh,15px) "Barlow Condensed",sans-serif;color:var(--mute);margin-top:2px}
 .rlab span{text-align:right}
 .smid{display:grid;grid-template-columns:minmax(0,1fr) auto minmax(0,1fr);align-items:center;gap:2vw}
-.sblk.right{text-align:right}
+.sblk{text-align:center}.sblk .slamps{justify-content:center}
 .slab{font-size:clamp(11px,3.2vh,14px);color:var(--mute)}
 .sbig{font:700 clamp(40px,24vh,128px)/.9 "Barlow Condensed",sans-serif;color:#fff;font-variant-numeric:tabular-nums}
 .sgear{text-align:center;border:3px solid var(--acc);border-radius:18px;padding:.4vh 3.2vw 1vh;min-width:20vh}
@@ -111,7 +111,7 @@ dialog pre{max-height:50vh;overflow:auto;font:13px/1.4 ui-monospace,monospace;ba
 <body>
 <div id="app">
 <header>
-<h1>Dash OBD2 <small style="font-size:13px;color:#9aa6b2;font-weight:500">v6</small></h1>
+<h1>Dash OBD2 <small style="font-size:13px;color:#9aa6b2;font-weight:500">v7</small></h1>
 <div class="chip"><span class="dot" id="dot"></span><span id="status">Simulação</span></div>
 <nav class="tabs" aria-label="Telas"><button data-v="painel" aria-pressed="true">Painel</button><button data-v="dados">Todos os dados</button><button data-v="diag">Diagnóstico</button></nav>
 <button class="main" id="conn">Conectar</button>
@@ -160,9 +160,14 @@ dialog pre{max-height:50vh;overflow:auto;font:13px/1.4 ui-monospace,monospace;ba
 <div class="row"><button id="kiaTest">Rodar teste Kia</button><button id="kiaCopy">Copiar resultado</button></div>
 <div id="kia" class="mute"></div>
 <h2>Capturar amostras para achar a marcha</h2>
-<p class="mute small">Escolha a situação, deixe o carro nela por alguns segundos e toque em Capturar. Faça uma captura para cada situação da lista. No fim, toque em Copiar amostras e me mande. Comparando as amostras eu descubro onde o câmbio guarda a marcha e a temperatura do óleo do câmbio.</p>
+<p class="mute small">Escolha a situação, deixe o carro nela por alguns segundos e toque em Capturar. Faça uma captura para cada situação da lista, na ordem que der: as de marcha precisam do carro andando, as de motor, ar e faróis dá para fazer parado. No fim, toque em Copiar amostras e me mande. Comparando as amostras eu descubro onde o câmbio guarda a marcha e a temperatura do óleo do câmbio.</p>
 <div class="row"><label for="capLabel" class="mute">Situação</label>
-<select id="capLabel"><option>P, motor ligado</option><option>R, parado com freio</option><option>N, parado</option><option>D, parado com freio</option><option>D, andando em 1ª (até 15 km/h)</option><option>D, andando em 2ª (25 a 35 km/h)</option><option>D, andando em 3ª (45 a 60 km/h)</option><option>D, andando em 4ª (70 km/h ou mais)</option></select>
+<select id="capLabel"><option>P, motor ligado</option><option>R, parado com freio</option><option>N, parado</option><option>D, parado com freio</option><option>D, andando em 1ª (até 15 km/h)</option><option>D, andando em 2ª (25 a 35 km/h)</option><option>D, andando em 3ª (45 a 60 km/h)</option><option>D, andando em 4ª (70 km/h ou mais)</option>
+<option>Motor frio, logo após ligar</option><option>Motor quente (ventoinha já ligou)</option>
+<option>P, marcha lenta</option><option>P, acelerado parado (2.500 rpm)</option>
+<option>Ar-condicionado desligado</option><option>Ar-condicionado ligado</option>
+<option>Faróis apagados</option><option>Faróis acesos (farol alto)</option>
+<option>Direção esterçada até o fim, parado</option><option>Freio pisado, parado em P</option></select>
 <button id="capGo">Capturar</button><button id="capCopy">Copiar amostras</button></div>
 <div id="cap" class="mute"></div>
 <div class="row"><button id="logb">Ver registro da conexão</button></div>
@@ -173,6 +178,6 @@ dialog pre{max-height:50vh;overflow:auto;font:13px/1.4 ui-monospace,monospace;ba
 <dialog id="conf"><b>Apagar os códigos de falha?</b><p>Antes, desligue o motor e deixe a chave em ON. Isso apaga os códigos, os dados do momento da falha e os testes internos do carro. A luz de injeção volta se o defeito continuar.</p><div class="row"><button id="confNo">Cancelar</button><button class="danger" id="confYes">Apagar códigos</button></div></dialog>
 <dialog id="logd"><div style="display:flex;justify-content:space-between;align-items:center;gap:8px"><b>Registro da conexão</b><button id="logc">Fechar</button></div><pre id="log"></pre><button id="logcopy">Copiar registro</button></dialog>
 
-<script src="app.js?v=6"></script>
+<script src="app.js?v=7"></script>
 </body>
 </html>
