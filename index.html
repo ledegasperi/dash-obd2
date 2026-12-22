@@ -65,6 +65,30 @@ button.danger{background:#3a1218;border-color:#6b1f2a;color:#ffd5da}
 h2{font:700 22px "Barlow Condensed",sans-serif;margin:16px 0 6px}
 .small{font-size:13px;max-width:70ch}
 #mil b{color:#fff}
+.sport{flex:1;min-height:0;display:grid;grid-template-rows:auto minmax(0,1fr) auto;gap:1.4vh;position:relative}
+.rpmbar{position:relative}
+.segs{display:grid;grid-template-columns:repeat(48,minmax(0,1fr));gap:3px;height:clamp(22px,11vh,56px)}
+.seg{border-radius:3px;background:#1a2028}
+.seg.on{background:var(--c)}
+.segs.flash .seg.on{animation:fl .14s steps(2) infinite}
+@keyframes fl{50%{background:#fff}}
+@media (prefers-reduced-motion:reduce){.segs.flash .seg.on{animation:none;background:#ff3b4e}}
+.rlab{display:grid;grid-template-columns:repeat(8,minmax(0,1fr));font:600 clamp(11px,3vh,15px) "Barlow Condensed",sans-serif;color:var(--mute);margin-top:2px}
+.rlab span{text-align:right}
+.smid{display:grid;grid-template-columns:minmax(0,1fr) auto minmax(0,1fr);align-items:center;gap:2vw}
+.sblk.right{text-align:right}
+.slab{font-size:clamp(11px,3.2vh,14px);color:var(--mute)}
+.sbig{font:700 clamp(40px,24vh,128px)/.9 "Barlow Condensed",sans-serif;color:#fff;font-variant-numeric:tabular-nums}
+.sgear{text-align:center;border:3px solid var(--acc);border-radius:18px;padding:.4vh 3.2vw 1vh;min-width:20vh}
+#sGear{font:700 clamp(56px,32vh,170px)/.9 "Barlow Condensed",sans-serif;color:var(--acc)}
+.sgear.shift{border-color:#ff3b4e}.sgear.shift #sGear{color:#ff3b4e}
+.slamps{display:flex;gap:12px;margin-top:1.2vh}
+.tiles{display:grid;grid-template-columns:repeat(6,minmax(0,1fr));gap:8px}
+.tile{background:var(--card);border-radius:12px;padding:6px 10px 8px;min-height:clamp(60px,20vh,96px);display:flex;flex-direction:column;justify-content:space-between}
+.tile .tl{font-size:clamp(11px,3vh,13px);color:#c9d2db;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.tile .tv{font:700 clamp(20px,8vh,34px)/1 "Barlow Condensed",sans-serif;color:#fff}.tile .tv span{font-size:.5em;font-weight:500;color:var(--mute)}
+.tile .tb{height:5px;border-radius:3px;background:var(--line);overflow:hidden}.tile .tb i{display:block;height:100%;width:0;background:var(--acc)}
+.tile.hot .tv{color:#ff5468}.tile.hot .tb i{background:#ff3b4e}.tile.off{opacity:.35}
 .sg{display:flex;align-items:flex-end;gap:14px}
 .gear{display:flex;flex-direction:column;align-items:center;background:var(--card);border-radius:12px;padding:4px 12px 2px}
 .gear b{font:700 clamp(28px,12vh,52px)/1 "Barlow Condensed",sans-serif;color:var(--acc)}
@@ -87,12 +111,23 @@ dialog pre{max-height:50vh;overflow:auto;font:13px/1.4 ui-monospace,monospace;ba
 <body>
 <div id="app">
 <header>
-<h1>Dash OBD2 <small style="font-size:13px;color:#9aa6b2;font-weight:500">v5</small></h1>
+<h1>Dash OBD2 <small style="font-size:13px;color:#9aa6b2;font-weight:500">v6</small></h1>
 <div class="chip"><span class="dot" id="dot"></span><span id="status">Simulação</span></div>
 <nav class="tabs" aria-label="Telas"><button data-v="painel" aria-pressed="true">Painel</button><button data-v="dados">Todos os dados</button><button data-v="diag">Diagnóstico</button></nav>
 <button class="main" id="conn">Conectar</button>
+<button id="style" class="icon" aria-label="Trocar estilo do painel" title="Trocar estilo do painel"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="5" width="18" height="14" rx="2"/><path d="M7 15l3-4 3 3 4-5"/></svg></button>
 <button id="full" class="icon" aria-label="Tela cheia"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 9V4h5M20 9V4h-5M4 15v5h5M20 15v5h-5"/></svg></button>
 </header>
+<section id="v-sport" class="view sport" hidden>
+<div class="rpmbar"><div class="segs" id="segs"></div><div class="rlab" id="rlab"></div></div>
+<div class="smid">
+<div class="sblk"><div class="slab">Velocidade</div><div class="sbig" id="sSpd">0</div><div class="slab">km/h</div><div class="slamps"><span class="lamp" id="s-mil" title="Luz de injeção"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 9h3l2-2h6v3h2v-2h3v8h-3v-2h-2v3H9l-2-2H4z"/></svg></span><span class="lamp" id="s-temp" title="Temperatura alta"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3v11M9 6h3M9 9h3M9 12h3"/><circle cx="12" cy="17" r="3"/><path d="M5 21c2-1 4 1 7 0s5-1 7 0"/></svg></span><span class="lamp" id="s-bat" title="Bateria ou alternador"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="7" width="18" height="12" rx="1"/><path d="M7 7V5h3v2M14 7V5h3v2M6 13h4M15 11v4M13 13h4"/></svg></span></div></div>
+<div class="sgear"><div class="slab">Marcha</div><div id="sGear">–</div></div>
+<div class="sblk right"><div class="slab">Rotação</div><div class="sbig" id="sRpm">0</div><div class="slab">rpm</div></div>
+</div>
+
+<div class="tiles" id="tiles"></div>
+</section>
 <main id="v-painel" class="view">
 <div class="big" id="rpm"></div>
 <div class="mid">
@@ -138,6 +173,6 @@ dialog pre{max-height:50vh;overflow:auto;font:13px/1.4 ui-monospace,monospace;ba
 <dialog id="conf"><b>Apagar os códigos de falha?</b><p>Antes, desligue o motor e deixe a chave em ON. Isso apaga os códigos, os dados do momento da falha e os testes internos do carro. A luz de injeção volta se o defeito continuar.</p><div class="row"><button id="confNo">Cancelar</button><button class="danger" id="confYes">Apagar códigos</button></div></dialog>
 <dialog id="logd"><div style="display:flex;justify-content:space-between;align-items:center;gap:8px"><b>Registro da conexão</b><button id="logc">Fechar</button></div><pre id="log"></pre><button id="logcopy">Copiar registro</button></dialog>
 
-<script src="app.js?v=5"></script>
+<script src="app.js?v=6"></script>
 </body>
 </html>

@@ -94,7 +94,10 @@ function setGauge(g, v, lo, hi, red) {
   g.val.setAttribute("stroke", red != null && v >= red ? RED : ACC);
 }
 function frame() {
-  if (view === "painel") {
+  if (view === "painel" && style === "sport") {
+    shownRpm += (data.rpm - shownRpm) * 0.35;
+    drawSport(tcm.gear != null && performance.now() - tcm.at < 4000 ? GEAR_NAME(tcm.gear) : gearOf(data.rpm, data.spd));
+  } else if (view === "painel") {
     shownRpm += (data.rpm - shownRpm) * 0.35;
     setGauge(big, shownRpm, 0, 8000, REDLINE); big.num.textContent = Math.round(data.rpm / 10) * 10;
     $("spd").textContent = Math.round(data.spd);
@@ -129,14 +132,55 @@ function gearOf(rpm, kmh) {
 
 /* ---------- telas ---------- */
 let view = "painel";
+let style = "sport";
+try { style = localStorage.getItem("dashobd2.style") || "sport"; } catch (e) {}
 function show(v) {
   view = v;
   for (const b of document.querySelectorAll(".tabs button")) b.setAttribute("aria-pressed", b.dataset.v === v);
-  for (const id of ["painel", "dados", "diag"]) $("v-" + id).hidden = id !== v;
+  for (const id of ["dados", "diag"]) $("v-" + id).hidden = id !== v;
+  $("v-painel").hidden = v !== "painel" || style === "sport";
+  $("v-sport").hidden = v !== "painel" || style !== "sport";
   document.body.classList.toggle("painel", v === "painel");
   if (v === "dados") drawCards();
 }
 for (const b of document.querySelectorAll(".tabs button")) b.addEventListener("click", () => show(b.dataset.v));
+$("style").addEventListener("click", () => { style = style === "sport" ? "classic" : "sport"; try { localStorage.setItem("dashobd2.style", style); } catch (e) {} show("painel"); });
+
+/* ---------- painel esportivo ---------- */
+const SEGS = 48, SHIFT = 6000;
+$("segs").innerHTML = [...Array(SEGS)].map((_, i) => { const r = (i + 1) / SEGS * 8000; const c = r > REDLINE ? "#ff3b4e" : r > SHIFT - 1000 ? "#ffb000" : r > 3000 ? "#ff7a1a" : "#36c48a"; return `<div class="seg" style="--c:${c}"></div>`; }).join("");
+$("rlab").innerHTML = [1, 2, 3, 4, 5, 6, 7, 8].map((n) => `<span style="${n * 1000 > REDLINE ? "color:#ff5468" : ""}">${n}</span>`).join("");
+const segEls = [...$("segs").children];
+const TILES = [
+  { k: "ect", n: "Temp. do motor", u: "°C", lo: 40, hi: 120, hot: (v) => v >= 105, f: (v) => Math.round(v) },
+  { k: "iat", n: "Temp. de admissão", u: "°C", lo: 0, hi: 80, hot: (v) => v >= 65, f: (v) => Math.round(v) },
+  { k: "atf", n: "Óleo do câmbio", u: "°C", lo: 20, hi: 130, hot: (v) => v >= 115, f: (v) => Math.round(v) },
+  { k: "volt", n: "Bateria", u: "V", lo: 11, hi: 15, hot: (v) => v < 12.4 || v > 15.2, f: (v) => v.toFixed(1) },
+  { k: "thr", n: "Acelerador", u: "%", lo: 0, hi: 100, f: (v) => Math.round(v) },
+  { k: "load", n: "Carga do motor", u: "%", lo: 0, hi: 100, f: (v) => Math.round(v) }
+];
+$("tiles").innerHTML = TILES.map((t) => `<div class="tile" id="t-${t.k}"><div class="tl">${t.n}</div><div class="tv"><b>–</b><span> ${t.u}</span></div><div class="tb"><i></i></div></div>`).join("");
+for (const t of TILES) { const el = $("t-" + t.k); t.el = el; t.v = el.querySelector("b"); t.bar = el.querySelector("i"); }
+function drawSport(gearTxt) {
+  const lit = Math.round(Math.min(1, shownRpm / 8000) * SEGS);
+  for (let i = 0; i < SEGS; i++) segEls[i].classList.toggle("on", i < lit);
+  const shift = data.rpm >= SHIFT;
+  $("segs").classList.toggle("flash", shift);
+  $("sGear").parentElement.classList.toggle("shift", shift);
+  $("sSpd").textContent = Math.round(data.spd);
+  $("sRpm").textContent = Math.round(data.rpm / 10) * 10;
+  $("sGear").textContent = gearTxt.replace("ª", "");
+  const src = { ...data, atf: tcm.atf != null && performance.now() - tcm.at < 10000 ? tcm.atf : simTimer ? 72 : null };
+  for (const t of TILES) {
+    const v = src[t.k]; t.el.classList.toggle("off", v == null);
+    if (v == null) continue;
+    t.v.textContent = t.f(v); t.bar.style.width = Math.max(0, Math.min(100, (v - t.lo) / (t.hi - t.lo) * 100)) + "%";
+    t.el.classList.toggle("hot", !!(t.hot && t.hot(v)));
+  }
+  $("s-mil").classList.toggle("on", !!data.mil);
+  $("s-temp").classList.toggle("hot", data.ect != null && data.ect >= 105);
+  $("s-bat").classList.toggle("hot", data.volt != null && (data.rpm > 600 ? data.volt < 12.8 : data.volt < 11.8));
+}
 show("painel");
 
 /* ---------- câmbio (dados próprios da Kia, módulo 7E1, bloco 21 10) ---------- */
@@ -184,7 +228,11 @@ function store(pid, b) {
 let simT = 0, simTimer = null;
 function simStep() {
   simT += .08; const thr = Math.max(0, Math.min(100, 50 + 42 * Math.sin(simT * .45) + 12 * Math.sin(simT * 1.7)));
-  const rpm = data.rpm + ((850 + thr * 58) - data.rpm) * .12, spd = Math.max(0, Math.min(190, data.spd + (thr - 40) * .012));
+  // simula um passeio: velocidade sobe e desce, marcha pela velocidade, rotação pela relação da marcha
+  const spd = Math.max(0, 55 + 55 * Math.sin(simT * .12) + 8 * Math.sin(simT * .5));
+  const g = spd < 18 ? 1 : spd < 42 ? 2 : spd < 72 ? 3 : 4;
+  const rpm = Math.max(760, spd * RPM_PER_KMH[g - 1] * (1 + thr / 900));
+  Object.assign(tcm, { gear: spd < 1 ? 0 : g, atf: 72, at: performance.now() });
   const fake = { "04": [thr * 2.04 + 30], "05": [129], "06": [128 + 3 * Math.sin(simT)], "07": [131], "0B": [100 - thr * .6], "0C": [Math.floor(rpm * 4 / 256), Math.floor(rpm * 4) % 256], "0D": [spd],
     "0E": [(32 - thr * .18 + 64) * 2], "0F": [76 + 4 * Math.sin(simT * .1)], "11": [thr * 2.55], "42": [55, 30 + 150 * (.5 + .5 * Math.sin(simT * .9)) | 0], "33": [93], "46": [67], "14": [90 + 80 * (Math.sin(simT * 6) > 0)], "15": [140] };
   for (const p in fake) store(p, fake[p].map((x) => Math.max(0, Math.min(255, Math.round(x)))));
