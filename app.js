@@ -269,19 +269,42 @@ function status(t, c) { $("status").textContent = t; $("dot").style.background =
 const SERVICES = [0xfff0, 0xffe0, 0xffb0, 0x18f0, 0xae30, "e7810a71-73ae-499d-8c15-faa9aef0c3f2"];
 let dev = null, rx = null, tx = null, buf = "", waiter = null, running = false, connected = false;
 const enc = new TextEncoder(), dec = new TextDecoder();
+let monFn = null, monBuf = "";
 function onData(e) {
-  buf += dec.decode(e.target.value);
+  const t = dec.decode(e.target.value);
+  buf += t;
+  if (monFn) { monBuf += t; const parts = monBuf.split(/[\r\n]/); monBuf = parts.pop(); for (const l of parts) if (l.trim()) monFn(l.trim()); }
   const i = buf.indexOf(">");
   if (i >= 0) { const r = buf.slice(0, i); buf = buf.slice(i + 1); if (waiter) { const f = waiter; waiter = null; f(r); } }
 }
-async function send(cmd, ms = 2500) {
-  buf = "";
-  const p = new Promise((res, rej) => { waiter = res; setTimeout(() => { if (waiter === res) { waiter = null; rej(new Error("sem resposta: " + cmd)); } }, ms); });
-  const b = enc.encode(cmd + "\r");
+async function write(text) {
+  const b = enc.encode(text);
   for (let o = 0; o < b.length; o += 20) {
     const part = b.slice(o, o + 20);
     if (tx.properties.writeWithoutResponse) await tx.writeValueWithoutResponse(part); else await tx.writeValueWithResponse(part);
   }
+}
+const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
+// Escuta passiva (ATMA): só lê o que já passa na rede, não envia nada ao carro.
+// O clone ELM327 enche o buffer rápido ("BUFFER FULL"), então reinicia a escuta até dar o tempo.
+async function monitorRaw(ms, onLine) {
+  const end = performance.now() + ms;
+  monFn = onLine; monBuf = "";
+  try {
+    while (performance.now() < end) {
+      buf = "";
+      const done = new Promise((res) => { waiter = res; });
+      await write("ATMA\r");
+      const r = await Promise.race([done, sleep(end - performance.now()).then(() => null)]);
+      if (r === null) { await write("\r"); await Promise.race([done, sleep(1500)]); waiter = null; }
+    }
+  } finally { monFn = null; waiter = null; }
+}
+function monitor(ms, onLine) { const p = queue.then(() => monitorRaw(ms, onLine)); queue = p.catch(() => {}); return p; }
+async function send(cmd, ms = 2500) {
+  buf = "";
+  const p = new Promise((res, rej) => { waiter = res; setTimeout(() => { if (waiter === res) { waiter = null; rej(new Error("sem resposta: " + cmd)); } }, ms); });
+  await write(cmd + "\r");
   const raw = await p;
   log("> " + cmd + "  ←  " + raw.replace(/\s+/g, " ").trim());
   return raw;
@@ -516,6 +539,70 @@ async function capture() {
   const sel = $("capLabel"); if (sel.selectedIndex < sel.options.length - 1) sel.selectedIndex++;
 }
 $("capGo").addEventListener("click", capture);
+
+/* ---------- escuta da rede CAN (só leitura) ---------- */
+const caps = {}; // situação -> { id -> { n, vals: Map(payload -> vezes) } }
+const BASE = "Tudo desligado (base)";
+async function listen() {
+  if (needConn()) return;
+  const label = $("canLabel").value, btn = $("canGo");
+  btn.disabled = true; kiaBusy = true;
+  const ids = {}; let lines = 0, full = 0;
+  $("canInfo").textContent = `Escutando “${label}” por 6 segundos…`;
+  try {
+    for (const c of ["ATCSM1", "ATH1", "ATS0", "ATD0", "ATCAF0", "ATAL"]) { try { await cmd(c); } catch (e) {} }
+    await monitor(6000, (l) => {
+      const L = l.toUpperCase().replace(/\s/g, "");
+      if (/BUFFER|FULL/.test(L)) { full++; return; }
+      if (!/^[0-9A-F]{3}([0-9A-F]{2}){1,8}$/.test(L)) return;
+      lines++;
+      const id = L.slice(0, 3), pay = L.slice(3);
+      const o = ids[id] || (ids[id] = { n: 0, vals: new Map() });
+      o.n++; o.vals.set(pay, (o.vals.get(pay) || 0) + 1);
+    });
+  } catch (e) { log("Escuta: " + e.message); }
+  for (const c of ["ATCAF1", "ATH0", "ATCSM1"]) { try { await cmd(c); } catch (e) {} }
+  btn.disabled = false; kiaBusy = false;
+  caps[label] = ids;
+  const nIds = Object.keys(ids).length;
+  $("canInfo").textContent = nIds ? `“${label}”: ${lines} mensagens de ${nIds} endereços${full ? ` (o adaptador encheu ${full} vez(es), normal)` : ""}.` : `“${label}”: nada chegou. Esta tomada pode não mostrar o tráfego da rede, ou o adaptador não aceita escuta.`;
+  const sel = $("canLabel"); if (sel.selectedIndex < sel.options.length - 1) sel.selectedIndex++;
+  analyze();
+}
+// Compara cada situação com a base: aponta bytes que mudaram de valor e endereços novos.
+function analyze() {
+  const base = caps[BASE], out = [];
+  for (const label of Object.keys(caps)) {
+    if (label === BASE || !base) continue;
+    const s = caps[label], hits = [];
+    for (const id of Object.keys(s).sort()) {
+      if (!base[id]) { hits.push(`endereço ${id} só aparece aqui`); continue; }
+      const bv = [...base[id].vals.keys()], sv = [...s[id].vals.keys()];
+      const len = Math.max(...bv.map((p) => p.length), ...sv.map((p) => p.length)) / 2;
+      for (let i = 0; i < len; i++) {
+        const b = new Set(bv.map((p) => p.substr(i * 2, 2))), v = new Set(sv.map((p) => p.substr(i * 2, 2)));
+        if (b.size > 4) continue; // byte que muda sozinho (contador ou sensor)
+        const novos = [...v].filter((x) => x && !b.has(x));
+        if (novos.length) hits.push(`endereço ${id}, byte ${i}: ${[...b].join("/")} → ${novos.join("/")}`);
+      }
+    }
+    out.push(`<h2>${esc(label)}</h2>` + (hits.length ? `<ul>${hits.slice(0, 12).map((h) => `<li>${esc(h)}</li>`).join("")}</ul>` : "<p class='mute'>Nada diferente da base.</p>"));
+  }
+  $("canRes").innerHTML = base ? out.join("") : (Object.keys(caps).length ? "<p class='mute'>Falta escutar a situação base (tudo desligado) para comparar.</p>" : "");
+}
+function canText() {
+  const lines = [];
+  for (const [label, ids] of Object.entries(caps)) {
+    lines.push(`## ${label}`);
+    for (const id of Object.keys(ids).sort()) {
+      const vals = [...ids[id].vals.entries()].sort((a, b) => b[1] - a[1]);
+      lines.push(`${id} n=${ids[id].n} v=${vals.length}: ` + vals.slice(0, 6).map(([p, n]) => `${p}x${n}`).join(" ") + (vals.length > 6 ? " …" : ""));
+    }
+  }
+  return lines.join("\n");
+}
+$("canGo").addEventListener("click", listen);
+$("canCopy").addEventListener("click", async () => { try { await navigator.clipboard.writeText(canText()); $("canCopy").textContent = "Copiado"; } catch (e) { $("canCopy").textContent = "Não deu copiar"; } });
 $("capCopy").addEventListener("click", async () => { try { await navigator.clipboard.writeText(capOut.join("\n")); $("capCopy").textContent = "Copiado"; } catch (e) { $("capCopy").textContent = "Não deu copiar"; } });
 $("kiaCopy").addEventListener("click", async () => { try { await navigator.clipboard.writeText(kiaOut.join("\n")); $("kiaCopy").textContent = "Copiado"; } catch (e) { $("kiaCopy").textContent = "Não deu, use o registro"; } });
 $("clearDtc").addEventListener("click", () => { if (!needConn()) $("conf").showModal(); });
@@ -534,5 +621,5 @@ $("logc").addEventListener("click", () => $("logd").close());
 $("logcopy").addEventListener("click", async () => { try { await navigator.clipboard.writeText(logLines.join("\n")); } catch (e) {} });
 
 // Para testes: expõe os decodificadores.
-window.__obd = { parseDtcs, bytes, supportedFrom, decodeDtc };
+window.__obd = { parseDtcs, bytes, supportedFrom, decodeDtc, caps, analyze, canText };
 }

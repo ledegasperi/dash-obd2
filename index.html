@@ -116,7 +116,7 @@ dialog pre{max-height:50vh;overflow:auto;font:13px/1.4 ui-monospace,monospace;ba
 <body>
 <div id="app">
 <header>
-<h1>Dash OBD2 <small style="font-size:13px;color:#9aa6b2;font-weight:500">v9</small></h1>
+<h1>Dash OBD2 <small style="font-size:13px;color:#9aa6b2;font-weight:500">v10</small></h1>
 <div class="chip"><span class="dot" id="dot"></span><span id="status">Simulação</span></div>
 <nav class="tabs" aria-label="Telas"><button data-v="painel" aria-pressed="true">Painel</button><button data-v="dados">Todos os dados</button><button data-v="diag">Diagnóstico</button></nav>
 <button class="main" id="conn">Conectar</button>
@@ -175,6 +175,13 @@ dialog pre{max-height:50vh;overflow:auto;font:13px/1.4 ui-monospace,monospace;ba
 <option>Direção esterçada até o fim, parado</option><option>Freio pisado, parado em P</option></select>
 <button id="capGo">Capturar</button><button id="capCopy">Copiar amostras</button></div>
 <div id="cap" class="mute"></div>
+<h2>Escuta da rede do carro (setas, faróis, portas…)</h2>
+<p class="mute small">Aqui o app só escuta as mensagens que os módulos do carro já trocam entre si, sem enviar nada a eles. Faça com o carro parado em P, motor ligado e freio de mão puxado. Comece pela situação base, com tudo desligado, e depois uma situação por vez, deixando ligada só aquela coisa durante os 6 segundos. Não sabemos ainda se setas e faróis passam por esta tomada: se nada mudar em relação à base, é porque esses sinais ficam numa rede que a tomada não enxerga.</p>
+<div class="row"><label for="canLabel" class="mute">Situação</label>
+<select id="canLabel"><option>Tudo desligado (base)</option><option>Seta esquerda ligada</option><option>Seta direita ligada</option><option>Pisca-alerta ligado</option><option>Lanterna acesa</option><option>Farol baixo aceso</option><option>Farol alto aceso</option><option>Ar-condicionado ligado</option><option>Ventilador no máximo, ar desligado</option><option>Porta do motorista aberta</option><option>Porta do passageiro aberta</option><option>Porta-malas aberto</option><option>Cinto do motorista afivelado</option><option>Freio de mão solto (pé no freio)</option><option>Pé no freio</option><option>Limpador ligado</option><option>Desembaçador traseiro ligado</option><option>Tudo desligado de novo (conferência)</option></select>
+<button id="canGo">Escutar 6 s</button><button id="canCopy">Copiar escuta</button></div>
+<div id="canInfo" class="mute"></div>
+<div id="canRes"></div>
 <div class="row"><button id="logb">Ver registro da conexão</button></div>
 <p class="mute small">Apagar os códigos desliga a luz de injeção, mas não conserta o defeito: se a causa continuar, a luz acende de novo. Também zera os testes internos do carro, que voltam a ficar prontos depois de alguns dias rodando.</p>
 </section>
@@ -183,6 +190,6 @@ dialog pre{max-height:50vh;overflow:auto;font:13px/1.4 ui-monospace,monospace;ba
 <dialog id="conf"><b>Apagar os códigos de falha?</b><p>Antes, desligue o motor e deixe a chave em ON. Isso apaga os códigos, os dados do momento da falha e os testes internos do carro. A luz de injeção volta se o defeito continuar.</p><div class="row"><button id="confNo">Cancelar</button><button class="danger" id="confYes">Apagar códigos</button></div></dialog>
 <dialog id="logd"><div style="display:flex;justify-content:space-between;align-items:center;gap:8px"><b>Registro da conexão</b><button id="logc">Fechar</button></div><pre id="log"></pre><button id="logcopy">Copiar registro</button></dialog>
 
-<script src="app.js?v=9"></script>
+<script src="app.js?v=10"></script>
 </body>
 </html>
